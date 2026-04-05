@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guess the Irish City 🍀</title>
+  <style>
+    :root {
+      --bg:          #091809;
+      --panel:       #122212;
+      --gold:        #c9a227;
+      --gold-lt:     #e8c84a;
+      --text:        #f0ece0;
+      --text-muted:  #b8d0b0;
+      --btn:         #1b401b;
+      --btn-hover:   #2a5e2a;
+      --correct-bg:  #1a5c1a;
+      --correct-bd:  #4caf50;
+      --correct-txt: #c8e6c9;
+      --wrong-bg:    #7b0000;
+      --wrong-bd:    #f44336;
+      --wrong-txt:   #ffcdd2;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Georgia, 'Times New Roman', serif;
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 50% 0%, #1a4a1a 0%, #091809 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px 16px 48px;
+    }
+
+    /* ── SCREENS ── */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      padding-top: 24px;
+    }
+    .screen.active {
+      display: block;
+      animation: fadeUp 0.38s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0);    }
+    }
+
+    /* ── SHARED CARD ── */
+    .card {
+      background: var(--panel);
+      border: 3px solid var(--gold);
+      border-radius: 18px;
+      padding: 32px 26px 36px;
+      text-align: center;
+    }
+
+    /* ── TITLE BAR ── */
+    .title-bar { text-align: center; margin-bottom: 16px; }
+    .title-bar h1 {
+      font-size: clamp(1.25rem, 4vw, 1.7rem);
+      color: var(--gold);
+      text-shadow: 0 1px 6px rgba(0,0,0,.6);
+      letter-spacing: 1px;
+    }
+
+    /* ── SCOREBOARD ── */
+    .scoreboard {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel);
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 10px 18px;
+      margin-bottom: 14px;
+    }
+    .round-label { font-size: .9rem; color: var(--gold-lt); font-style: italic; }
+    .score-wrap  { display: flex; gap: 18px; font-weight: bold; font-size: .95rem; }
+    .s-correct   { color: #81c784; }
+    .s-wrong     { color: #ef9a9a; }
+
+    /* ── IMAGE BOX ── */
+    .img-box {
+      position: relative;
+      width: 100%;
+      height: 350px;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 3px solid var(--gold);
+      background: var(--panel);
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.55);
+    }
+
+    .img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      position: relative;   /* stays in normal flow, above nothing */
+      z-index: 1;
+    }
+
+    /* ── SPINNER ── */
+    .spinner {
+      position: absolute;
+      inset: 0;
+      z-index: 2;            /* sits above the img */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel);
+    }
+    .spinner.hidden { display: none; }
+    .spinner::after {
+      content: '';
+      width: 46px;
+      height: 46px;
+      border: 4px solid rgba(201,162,39,.2);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── ERROR PLACEHOLDER (no city name — can't give it away!) ── */
+    .img-ph {
+      position: absolute;
+      inset: 0;
+      z-index: 2;            /* same layer as spinner — replaces it on error */
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #0d2b0d 0%, #1a4a1a 100%);
+    }
+    .img-ph .ph-icon {
+      font-size: 3rem;
+      opacity: .55;
+    }
+    .img-ph .ph-label {
+      color: var(--gold);
+      opacity: .6;
+      font-size: .85rem;
+      font-style: italic;
+      letter-spacing: .5px;
+    }
+
+    /* ── ANSWER GRID ── */
+    .answer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .ans-btn {
+      background: var(--btn);
+      color: var(--text);
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 18px 10px;
+      font-family: Georgia, serif;
+      font-size: clamp(.88rem, 2.6vw, 1.05rem);
+      font-weight: bold;
+      cursor: pointer;
+      min-height: 64px;
+      line-height: 1.3;
+      transition: background .15s, transform .1s, border-color .15s, box-shadow .15s;
+      text-align: center;
+    }
+    .ans-btn:hover:not(:disabled) {
+      background: var(--btn-hover);
+      border-color: var(--gold-lt);
+      transform: translateY(-3px);
+      box-shadow: 0 4px 12px rgba(201,162,39,.3);
+    }
+    .ans-btn:active:not(:disabled) { transform: translateY(0); }
+    .ans-btn:disabled { cursor: default; }
+    .ans-btn.correct {
+      background: var(--correct-bg);
+      border-color: var(--correct-bd);
+      color: var(--correct-txt);
+      box-shadow: 0 0 18px rgba(76,175,80,.5);
+    }
+    .ans-btn.wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong-bd);
+      color: var(--wrong-txt);
+      box-shadow: 0 0 18px rgba(244,67,54,.45);
+    }
+
+    /* ── NEXT BUTTON ── */
+    .next-btn {
+      display: none;
+      width: 100%;
+      background: var(--gold);
+      color: #091809;
+      border: none;
+      border-radius: 10px;
+      padding: 16px;
+      font-family: Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: .5px;
+      transition: background .15s, transform .1s;
+    }
+    .next-btn:hover  { background: var(--gold-lt); transform: translateY(-2px); }
+    .next-btn:active { transform: translateY(0); }
+
+    /* ── START SCREEN ── */
+    .card .big-icon { font-size: 3.5rem; margin-bottom: 6px; }
+    .card h1 {
+      font-size: clamp(1.6rem, 5.5vw, 2.5rem);
+      color: var(--gold);
+      text-shadow: 0 2px 8px rgba(0,0,0,.5);
+      margin-bottom: 6px;
+    }
+    .card .subtitle {
+      font-style: italic;
+      color: var(--text-muted);
+      font-size: .95rem;
+      margin-bottom: 20px;
+    }
+    .divider {
+      color: var(--gold);
+      opacity: .45;
+      font-size: 1.1rem;
+      margin-bottom: 20px;
+      letter-spacing: 6px;
+    }
+    .rules-list {
+      text-align: left;
+      background: rgba(0,0,0,.28);
+      border-radius: 10px;
+      padding: 14px 20px 14px 36px;
+      margin-bottom: 28px;
+      font-size: .92rem;
+      line-height: 1.95;
+      color: var(--text-muted);
+    }
+
+    /* ── PRIMARY BUTTON ── */
+    .primary-btn {
+      background: var(--gold);
+      color: #091809;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 56px;
+      font-family: Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background .15s, transform .1s;
+    }
+    .primary-btn:hover  { background: var(--gold-lt); transform: translateY(-2px); }
+    .primary-btn:active { transform: translateY(0); }
+
+    /* ── END SCREEN ── */
+    .end-img-box {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 3px solid var(--gold);
+      background: var(--panel);
+      margin: 18px 0 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.55);
+    }
+    .end-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      position: relative;
+      z-index: 1;
+    }
+    .end-img-box .img-ph {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+    .final-score-line {
+      font-size: clamp(1.05rem, 3.5vw, 1.35rem);
+      line-height: 1.75;
+      margin-bottom: 8px;
+    }
+    .end-quip {
+      font-style: italic;
+      color: var(--gold-lt);
+      font-size: .95rem;
+      margin-bottom: 26px;
+      min-height: 1.4em;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     START SCREEN
+════════════════════════════════════════ -->
+<div id="s-start" class="screen active">
+  <div class="card">
+    <div class="big-icon">🍀</div>
+    <h1>Guess the Irish City</h1>
+    <p class="subtitle">How well do you know the Emerald Isle?</p>
+    <div class="divider">☘ ☘ ☘</div>
+    <ul class="rules-list">
+      <li>5 rounds — one city photo per round</li>
+      <li>Pick the correct city from 4 choices</li>
+      <li>Green = correct &nbsp;|&nbsp; Red = wrong</li>
+      <li>Score as many right as you can!</li>
+    </ul>
+    <button class="primary-btn" onclick="startGame()">Play &nbsp;▶</button>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════
+     GAME SCREEN
+════════════════════════════════════════ -->
+<div id="s-game" class="screen">
+
+  <div class="title-bar">
+    <h1>🍀 Guess the Irish City</h1>
+  </div>
+
+  <div class="scoreboard">
+    <span class="round-label" id="round-label">Round 1 of 5</span>
+    <div class="score-wrap">
+      <span class="s-correct" id="sc-correct">✅ 0</span>
+      <span class="s-wrong"   id="sc-wrong"  >❌ 0</span>
+    </div>
+  </div>
+
+  <!-- City photo with spinner + error placeholder -->
+  <div class="img-box">
+    <img id="city-img" src="" alt="Mystery Irish city">
+    <div id="city-spinner" class="spinner"></div>
+    <div id="city-ph" class="img-ph">
+      <div class="ph-icon">🌿</div>
+      <div class="ph-label">Photo unavailable</div>
+    </div>
+  </div>
+
+  <div class="answer-grid" id="ans-grid"></div>
+
+  <button class="next-btn" id="next-btn" onclick="nextRound()">Next Round →</button>
+
+</div>
+
+
+<!-- ════════════════════════════════════════
+     END SCREEN
+════════════════════════════════════════ -->
+<div id="s-end" class="screen">
+  <div class="card">
+    <div class="big-icon">🏆</div>
+    <h1 style="font-size:clamp(1.5rem,5vw,2.1rem)">Game Over!</h1>
+
+    <div class="end-img-box">
+      <img id="pub-img" src="" alt="Celebrating in an Irish pub">
+      <div id="pub-spinner" class="spinner"></div>
+      <div id="pub-ph" class="img-ph">
+        <div class="ph-icon">🍺</div>
+        <div class="ph-label">Sláinte!</div>
+      </div>
+    </div>
+
+    <p class="final-score-line" id="final-score"></p>
+    <p class="end-quip"         id="end-quip"></p>
+
+    <button class="primary-btn" onclick="startGame()">Play Again &nbsp;🍀</button>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════ -->
+<script>
+/* ──────────────────────────────────────────
+   CITY DATA  — local images in images/
+────────────────────────────────────────── */
+const CITIES = [
+  { name: 'Dublin',    img: 'images/Dublin.jfif'    },
+  { name: 'Cork',      img: 'images/Cork.jfif'      },
+  { name: 'Limerick',  img: 'images/Limerick.jfif'  },
+  { name: 'Galway',    img: 'images/Galway.jfif'    },
+  { name: 'Waterford', img: 'images/Waterford.jfif' },
+  { name: 'Drogheda',  img: 'images/Drogheda.jfif'  },
+  { name: 'Kilkenny',  img: 'images/Kilkenny.jfif'  },
+  { name: 'Wexford',   img: 'images/Wexford.jfif'   },
+  { name: 'Sligo',     img: 'images/Sligo.jfif'     },
+  { name: 'Clonmel',   img: 'images/Clonmel.jfif'   },
+  { name: 'Dundalk',   img: 'images/Dundalk.jfif'   },
+  { name: 'Bray',      img: 'images/Bray.jfif'      }
+];
+
+const PUB_IMG = 'https://source.unsplash.com/800x500/?guinness,irish+pub,beer,ireland';
+
+
+/* ──────────────────────────────────────────
+   STATE
+────────────────────────────────────────── */
+const STATE = {
+  correct:  0,
+  wrong:    0,
+  round:    0,
+  total:    5,
+  cities:   [],
+  answered: false
+};
+
+
+/* ──────────────────────────────────────────
+   UTILITIES
+────────────────────────────────────────── */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateScoreUI() {
+  document.getElementById('sc-correct').textContent = `✅ ${STATE.correct}`;
+  document.getElementById('sc-wrong').textContent   = `❌ ${STATE.wrong}`;
+}
+
+
+/* ──────────────────────────────────────────
+   IMAGE LOADING
+   • Shows spinner while fetching
+   • Fades image in on success
+   • Shows neutral placeholder on error
+     (no city name — can't give the answer away)
+────────────────────────────────────────── */
+function loadImage(src, imgEl, spinnerEl, phEl) {
+  // Reset to clean state
+  imgEl.onerror      = null;
+  imgEl.onload       = null;
+  imgEl.style.display = 'block';
+  spinnerEl.classList.remove('hidden');   // show spinner while loading
+  phEl.style.display  = 'none';
+
+  imgEl.onload = function () {
+    spinnerEl.classList.add('hidden');    // image ready — hide spinner
+  };
+
+  imgEl.onerror = function () {
+    spinnerEl.classList.add('hidden');
+    imgEl.style.display = 'none';        // hide broken img element
+    phEl.style.display  = 'flex';        // show neutral placeholder
+  };
+
+  imgEl.src = src;
+}
+
+function loadCityImage(city) {
+  loadImage(
+    city.img,
+    document.getElementById('city-img'),
+    document.getElementById('city-spinner'),
+    document.getElementById('city-ph')
+  );
+}
+
+function loadPubImage() {
+  loadImage(
+    PUB_IMG,
+    document.getElementById('pub-img'),
+    document.getElementById('pub-spinner'),
+    document.getElementById('pub-ph')
+  );
+}
+
+
+/* ──────────────────────────────────────────
+   GAME FLOW
+────────────────────────────────────────── */
+function startGame() {
+  STATE.correct  = 0;
+  STATE.wrong    = 0;
+  STATE.round    = 0;
+  STATE.answered = false;
+  STATE.cities   = shuffle(CITIES).slice(0, STATE.total);
+
+  // Reset city-img display in case a previous error hid it
+  document.getElementById('city-img').style.display = 'block';
+
+  showScreen('s-game');
+  loadRound();
+}
+
+function buildOptions(correct) {
+  const others = shuffle(CITIES.filter(c => c.name !== correct.name));
+  return shuffle([correct, ...others.slice(0, 3)]);
+}
+
+function loadRound() {
+  STATE.answered = false;
+
+  const city    = STATE.cities[STATE.round];
+  const options = buildOptions(city);
+
+  document.getElementById('round-label').textContent =
+    `Round ${STATE.round + 1} of ${STATE.total}`;
+  updateScoreUI();
+
+  loadCityImage(city);
+
+  // Build answer buttons
+  const grid = document.getElementById('ans-grid');
+  grid.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className    = 'ans-btn';
+    btn.textContent  = opt.name;
+    btn.dataset.city = opt.name;
+    btn.addEventListener('click', function () {
+      handleAnswer(this, opt.name, city.name);
+    });
+    grid.appendChild(btn);
+  });
+
+  document.getElementById('next-btn').style.display = 'none';
+}
+
+function handleAnswer(clickedBtn, chosen, correct) {
+  if (STATE.answered) return;
+  STATE.answered = true;
+
+  document.querySelectorAll('.ans-btn').forEach(b => (b.disabled = true));
+
+  if (chosen === correct) {
+    clickedBtn.classList.add('correct');
+    STATE.correct++;
+  } else {
+    clickedBtn.classList.add('wrong');
+    document.querySelectorAll('.ans-btn').forEach(b => {
+      if (b.dataset.city === correct) b.classList.add('correct');
+    });
+    STATE.wrong++;
+  }
+
+  updateScoreUI();
+
+  const nb = document.getElementById('next-btn');
+  nb.textContent   = STATE.round >= STATE.total - 1 ? 'See Results 🏆' : 'Next Round →';
+  nb.style.display = 'block';
+}
+
+function nextRound() {
+  STATE.round++;
+  if (STATE.round >= STATE.total) {
+    showEndScreen();
+  } else {
+    loadRound();
+  }
+}
+
+function showEndScreen() {
+  const { correct, wrong, total } = STATE;
+
+  const quips = [
+    'Time for a trip to Ireland! ✈️',
+    "Don't worry — keep exploring the Emerald Isle! 🗺️",
+    'Not bad — Ireland has even more to discover! 🍀',
+    'Well done — you know your Irish cities! 🎉',
+    'Brilliant! Almost a perfect score! 🌟',
+    "Perfect score! You're practically Irish! 🏆"
+  ];
+
+  document.getElementById('final-score').innerHTML =
+    `<span style="color:#81c784">✅ ${correct} correct</span>&nbsp;&nbsp;` +
+    `<span style="color:#ef9a9a">❌ ${wrong} wrong</span><br>` +
+    `<small style="color:#b8d0b0;opacity:.85;font-size:.85em">out of ${total} rounds</small>`;
+
+  document.getElementById('end-quip').textContent =
+    quips[Math.min(correct, quips.length - 1)];
+
+  // Reset pub-img display in case a previous error hid it
+  document.getElementById('pub-img').style.display = 'block';
+  loadPubImage();
+  showScreen('s-end');
+}
+</script>
+</body>
+</html>
